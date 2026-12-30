@@ -85,13 +85,17 @@ test('walks through picking and placing a shop', async ({ page, isMobile }) => {
 });
 
 test('says which tile is needed and where, and rings it on the map', async ({ page }) => {
-  await open(page, HOWTOS_SEEN);
+  await open(page, { select: 1, upgrade: 1 });
   await play(page);
   await town(page, { homes: [[1, 2, 'park'], [2, 2, 'park'], [1, 4, 'park']], inv: { park: 1 } });
   await expect(tip(page)).toContainText('More parks needed');
   await expect(tip(page)).toContainText('3 homes in the top left are waiting');
   await expect(tip(page)).toContainText('Pick Park below');
   await expect(page.locator('#tool-park')).toHaveClass(/nudge/);
+  // picking the tile keeps the notice (and its ring) up while you act on it
+  await page.locator('#tool-park').click();
+  await page.waitForTimeout(500);
+  await expect(tip(page)).toContainText('More parks needed');
 });
 
 test('says the nearby tile is full when that is why homes wait', async ({ page, isMobile }) => {
@@ -120,12 +124,14 @@ test('a dismissed notice stays away for a while', async ({ page }) => {
 });
 
 test('explains making a tile bigger, only once', async ({ page, isMobile }) => {
-  await open(page, { select: 1, place: 1 });
+  await open(page, { select: 1 });
   await play(page);
   await town(page, { tiles: [[5, 4, 'shop']], inv: { shop: 1 }, week: 2 });
   await expect(tip(page)).toContainText('Make a shop bigger');
-  await expect(tip(page)).toContainText('As a supermarket it serves 10 homes instead of 5');
+  await expect(tip(page)).toContainText('Upgrading to Supermarket lets it serve 10 homes instead of 5');
   await page.locator('#tool-shop').click();
+  await page.waitForTimeout(500);
+  await expect(tip(page)).toContainText('Make a shop bigger');
   await tapCell(page, 5, 4, isMobile);
   await expect(tip(page)).toBeHidden();
   expect(await page.evaluate(() => window.gameState().S.services[0].lvl)).toBe(2);

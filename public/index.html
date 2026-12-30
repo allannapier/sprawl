@@ -458,7 +458,7 @@ const HOWTO={
     if(!ready.length)return null;
     const s=ready.find(o=>full(S.services.indexOf(o)))||ready[0],l=s.lvl,t=s.type;
     return ()=>s.lvl===l&&S.inv[t]>0?{tool:t,type:t,targets:[s],title:`Make a ${low(t)} bigger`,
-      body:`${tool===t?'Tap':`Pick ${TYPES[t].name} below, then tap`} the ringed ${svcName(s).toLowerCase()}${AGAIN}. As a ${TYPES[t].lv[l].toLowerCase()} it serves ${capOf(t,l+1)} homes instead of ${capOf(t,l)}.`}:null;
+      body:`${tool===t?'Tap':`Pick ${TYPES[t].name} below, then tap`} the ringed ${svcName(s).toLowerCase()}${AGAIN}. Upgrading to ${TYPES[t].lv[l]} lets it serve ${capOf(t,l+1)} homes instead of ${capOf(t,l)}.`}:null;
   }
 };
 
@@ -495,17 +495,16 @@ function findNotice(){
   return best;
 }
 function nextTip(){
+  if(help.wait>0)return null;
   for(const id of ['place','select','upgrade']){
     if(help.seen[id])continue;
     const view=HOWTO[id]();if(view)return {id,view,left:HOWTO_SECS};
   }
-  if(help.wait>0)return null;
   const found=findNotice();if(!found)return null;
   const t=found.t;let homes=found.hs;
   return {type:t,left:NOTICE_SECS,view(){
-    const left=homes.filter(h=>unmet(h,t));if(!left.length)return null;
-    homes=S.houses.filter(h=>unmet(h,t)&&left.some(o=>apart(o,h)<=NEAR));
-    return noticeView(t,homes);
+    homes=homes.filter(h=>unmet(h,t));
+    return homes.length?noticeView(t,homes):null;
   }};
 }
 // done: the player acted on it (or it stopped mattering), so the next tip can follow at once
@@ -522,8 +521,6 @@ function helpTick(dt){
     if(help.tip&&(help.tip.left-=dt)<=0)retireTip(false);
     if(help.check<=0){
       help.check=.2;
-      // picking a tile is worth explaining straight away, even over another tip
-      if(tool&&!help.seen.place&&help.tip&&help.tip.id!=='place')retireTip(true);
       if(help.tip){help.view=help.tip.view();if(!help.view)retireTip(true)}
       if(!help.tip){help.tip=nextTip();help.view=help.tip&&help.tip.view();help.check=help.tip?.2:0}
     }
