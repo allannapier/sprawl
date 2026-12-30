@@ -21,6 +21,16 @@ npm install
 npm run dev        # applies migrations to a local D1, serves on http://localhost:8787
 ```
 
+Run the browser tests (they start `npm run dev` themselves):
+
+```sh
+npm test
+```
+
+## Help mode
+
+The `?` button in the header turns on pop-up tips: picking and placing a tile, making one bigger, and which tile is running short and where on the map. How-to tips show once; turning help off and on again shows them again. It is off by default and remembered in the browser.
+
 ## Deploy
 
 The Worker deploys from GitHub via Workers Builds (deploy command `npx wrangler deploy`), so every push to `main` goes live.

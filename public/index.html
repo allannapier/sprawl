@@ -54,8 +54,16 @@ body{margin:0;background:var(--ground);color:var(--ink);font-family:var(--body);
 .pips b.on{background:var(--angry);border-color:var(--angry)}
 .spd{font:700 .85rem/1 var(--display);font-variant-numeric:tabular-nums;margin-right:-6px}
 .spd.slow{background:var(--ink);color:var(--panel);border-color:var(--ink)}
-.icon{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0}
+.icon{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
 .icon:disabled{opacity:.4;cursor:default}
+.help{font:700 1.05rem/1 var(--display)}
+.help[aria-pressed="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tip{position:absolute;left:8px;right:8px;bottom:8px;margin:0 auto;max-width:360px;display:flex;gap:6px;align-items:flex-start;padding:9px 6px 9px 12px;border-radius:12px;background:var(--panel);border:1.5px solid var(--ink);box-shadow:0 6px 18px rgb(0 0 0 / .18);font-size:.82rem;line-height:1.4;pointer-events:none}
+.tip.top{top:48px;bottom:auto}
+.tip p{margin:0;flex:1}
+.tip b{display:block;font:700 .92rem/1.3 var(--display)}
+.tip button{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:1.3rem;line-height:1;cursor:pointer;pointer-events:auto}
+.tool.nudge{outline:2.5px dashed var(--ink);outline-offset:1px}
 .stage{position:relative;width:100%;aspect-ratio:15 / 22;max-height:calc(100dvh - 180px);min-height:260px;overflow:hidden}
 canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .toast{position:absolute;top:10px;left:50%;transform:translate(-50%,-6px);display:inline-flex;align-items:center;gap:6px;padding:6px 12px 6px 9px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:.85rem;font-weight:600;box-shadow:0 4px 14px rgb(0 0 0 / .12);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap}
@@ -111,7 +119,9 @@ button:focus-visible{outline:2px solid var(--bus);outline-offset:2px}
 .board li.me span:first-child{color:inherit}
 .board .gap{padding:0 8px;line-height:1}
 .linkbtn{background:none;border:0;padding:0;color:var(--muted);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;align-self:flex-start}
-@media (max-width:420px){ .stats{gap:12px} .bar h1{font-size:1.15rem} .tool{padding:7px 8px;column-gap:6px} .tool svg{width:18px;height:18px} }
+@media (max-width:420px){ .bar{gap:6px} .stats{gap:8px} .icon{width:34px;height:34px} .bar h1{font-size:1.15rem} .tool{padding:7px 8px;column-gap:6px} .tool svg{width:18px;height:18px} }
+@media (max-width:380px){ .icon{width:32px} .wk{width:32px} .pips{gap:2px} .pips b{width:8px;height:8px} }
+@media (max-width:340px){ .bar{gap:3px} .stats{gap:5px} .k{font-size:.56rem;letter-spacing:0} .v{font-size:.92rem} .pips b{width:7px;height:7px} .icon{width:29px} .bar h1{font-size:.95rem} }
 </style>
 </head>
 <body>
@@ -123,6 +133,7 @@ button:focus-visible{outline:2px solid var(--bus);outline-offset:2px}
       <div class="stat"><span class="k">Score</span><span class="v" id="score">0</span><span class="wk" style="visibility:hidden"></span></div>
       <div class="stat"><span class="k">Fed up</span><span class="pips" id="pips"><b></b><b></b><b></b><b></b><b></b></span><span class="wk" style="visibility:hidden"></span></div>
     </div>
+    <button class="icon help" id="help" aria-label="Help tips" aria-pressed="false" title="Help tips">?</button>
     <button class="icon spd" id="speed" aria-label="Game speed">1×</button>
     <button class="icon" id="pause" aria-label="Pause">
       <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="8.5" y="1" width="3.5" height="12" rx="1" fill="currentColor"/></svg>
@@ -131,6 +142,7 @@ button:focus-visible{outline:2px solid var(--bus);outline-offset:2px}
   <main class="stage" id="stage">
     <canvas id="cv" aria-label="Town map"></canvas>
     <div class="toast" id="toast" role="status"></div>
+    <div aria-live="polite"><div class="tip" id="tip" hidden><p id="tiptext"></p><button id="tipx" aria-label="Dismiss tip">×</button></div></div>
     <div class="overlay" id="ov" hidden><div class="card" id="card"></div></div>
   </main>
   <div class="hint"><span id="hint" aria-live="polite"></span><button class="mini" id="move" hidden>Move</button></div>
@@ -220,8 +232,7 @@ function expand(){
   for(const h of shuffle(edge).slice(0,4))S.heads.push(h);
   if(S.heads.length<2)for(let k=0;k<4;k++)branch();
   pending=-1;hover=-1;selected=-1;moving=-1;dirty=true;resize();
-  const el=document.getElementById('toast');el.textContent='The town is spreading';el.classList.add('show');
-  clearTimeout(restock.tm);restock.tm=setTimeout(()=>el.classList.remove('show'),1800);
+  toast('The town is spreading');
   return true;
 }
 function spawnHouse(){
@@ -279,7 +290,7 @@ function newGame(seed,daily){
   for(let k=0;k<16;k++)grow();
   for(let k=0;k<3;k++)spawnHouse();
   tool=null;pending=-1;hover=-1;selected=-1;moving=-1;dirty=true;
-  resize();
+  helpReset();resize();
 }
 function step(dt){
   S.t+=dt;S.weekT+=dt;
@@ -308,8 +319,11 @@ function restock(){
   if(dirty)assign();let best=null,bd=0;
   for(const t of ORDER.slice(0,S.unlocked)){const d=deficit(t);if(d>bd){bd=d;best=t}}
   if(!best)return;S.inv[best]++;
-  const el=document.getElementById('toast');el.innerHTML=icon(best)+'+1 '+TYPES[best].name;el.classList.add('show');
-  clearTimeout(restock.tm);restock.tm=setTimeout(()=>el.classList.remove('show'),1800);
+  toast(icon(best)+'+1 '+TYPES[best].name);
+}
+function toast(html){
+  const el=document.getElementById('toast');el.innerHTML=html;el.classList.add('show');
+  clearTimeout(toast.tm);toast.tm=setTimeout(()=>el.classList.remove('show'),1800);
 }
 function demandPick(){
   const ts=ORDER.slice(0,S.unlocked),w=ts.map(t=>1+Math.max(0,deficit(t))*2);
@@ -387,8 +401,7 @@ function canPlace(i){return i>=0&&S.grid[i]===EMPTY&&nb(i).some(isSt)}
 function place(i){
   if(!tool||S.inv[tool]<=0||!canUse(i))return;
   if(canUpgrade(i)){const s=S.services[svcAt(i)],from=svcName(s);s.lvl=(s.lvl||1)+1;s.pop=S.t;S.inv[tool]--;
-    const el=document.getElementById('toast');el.innerHTML=icon(s.type)+from+' → '+svcName(s);el.classList.add('show');
-    clearTimeout(restock.tm);restock.tm=setTimeout(()=>el.classList.remove('show'),1800);}
+    toast(icon(s.type)+from+' → '+svcName(s));}
   else{S.grid[i]=SERVICE;S.services.push({i,type:tool,lvl:1});S.inv[tool]--;}
   if(S.inv[tool]===0)tool=null;pending=-1;dirty=true;
 }
@@ -414,6 +427,126 @@ cv.addEventListener('pointerdown',e=>{
 });
 cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&S)hover=cellAt(e)});
 cv.addEventListener('pointerleave',()=>{hover=-1});
+
+/* ---------- help mode ---------- */
+// How-to tips show once; "more needed" notices come back while homes go without.
+// Timers count seconds of play, so pauses and cards don't use them up.
+const HOWTO_SECS=14, NOTICE_SECS=10, NOTICE_COOL=25, TIP_GAP=3, NEAR=5;
+const TOUCH=matchMedia('(pointer: coarse)').matches, AGAIN=TOUCH?', then tap again':'';
+const help={on:false,seen:{},tip:null,view:null,clock:0,wait:0,check:0,cool:{}};
+try{help.on=localStorage.getItem('sprawl:help')==='1';help.seen=JSON.parse(localStorage.getItem('sprawl:help:seen'))||{}}catch(e){}
+function saveHelp(){try{localStorage.setItem('sprawl:help',help.on?'1':'0');localStorage.setItem('sprawl:help:seen',JSON.stringify(help.seen))}catch(e){}}
+function helpReset(){help.tip=help.view=null;help.wait=help.check=0;help.cool={}}
+function setHelp(on){help.on=on;if(on)help.seen={};helpReset();saveHelp();$('#help').setAttribute('aria-pressed',String(on))}
+const low=t=>TYPES[t].name.toLowerCase();
+
+// Each how-to returns a function giving what to show now, or null once it no longer applies.
+const HOWTO={
+  place(){
+    if(!tool||moving>=0)return null;const placed=S.services.length;
+    return ()=>tool&&S.services.length===placed?{tool,title:'Place it',
+      body:`${TOUCH?'Tap':'Click'} a dot beside a street${AGAIN}. A ${low(tool)} serves the homes within ${reachOf(tool)} street blocks.`}:null;
+  },
+  select(){
+    const t=ORDER.find(k=>S.inv[k]>0);if(!t||tool||S.services.length)return null;
+    return ()=>!tool&&!S.services.length?{tool:t,title:`Pick a ${low(t)}`,
+      body:`Homes show what they need. Tap ${TYPES[t].name} in the tray below to select it.`}:null;
+  },
+  upgrade(){
+    const full=k=>S.full[k]||S.load[k]>=capOf(S.services[k].type,S.services[k].lvl)-1;
+    const ready=S.services.filter((s,k)=>s.lvl<MAXLVL&&S.inv[s.type]>0&&(full(k)||S.week>1));
+    if(!ready.length)return null;
+    const s=ready.find(o=>full(S.services.indexOf(o)))||ready[0],l=s.lvl,t=s.type;
+    return ()=>s.lvl===l&&S.inv[t]>0?{tool:t,type:t,targets:[s],title:`Make a ${low(t)} bigger`,
+      body:`${tool===t?'Tap':`Pick ${TYPES[t].name} below, then tap`} the ringed ${svcName(s).toLowerCase()}${AGAIN}. As a ${TYPES[t].lv[l].toLowerCase()} it serves ${capOf(t,l+1)} homes instead of ${capOf(t,l)}.`}:null;
+  }
+};
+
+/* "more needed" notices */
+const unmet=(h,t)=>h.needs.some((n,k)=>n===t&&h.by[k]<0);
+function apart(a,b){const C=S.cols;return Math.abs(a.i%C-b.i%C)+Math.abs(((a.i/C)|0)-((b.i/C)|0))}
+function areaName(hs){
+  let x=0,y=0;for(const h of hs){x+=(h.i%S.cols+.5)/S.cols/hs.length;y+=(((h.i/S.cols)|0)+.5)/S.rows/hs.length}
+  const across=x<1/3?'left':x>2/3?'right':'',down=y<1/3?'top':y>2/3?'bottom':'';
+  return down&&across?`in the ${down} ${across}`:down?`at the ${down}`:across?`on the ${across}`:'in the middle';
+}
+function noticeView(t,hs){
+  const n=hs.length,full=S.services.filter((s,k)=>{if(s.type!==t||!S.full[k])return false;const m=reachMap(s.i,t,s.lvl);return hs.some(h=>houseDist(h.i,m)<1e9)});
+  let todo;
+  if(S.inv[t]>0){todo=`Pick ${TYPES[t].name} below and place one by the ring`;
+    if(full.some(s=>s.lvl<MAXLVL))todo+=', or make the full one bigger';todo+='.'}
+  else todo=`You have none left; more arrive soon.${S.moves>0&&S.services.some(s=>s.type===t)?' You could also move one closer.':''}`;
+  return {tool:S.inv[t]>0?t:null,type:t,targets:hs,title:`More ${plural(t).toLowerCase()} needed`,
+    body:`${n===1?'A home':n+' homes'} ${areaName(hs)} ${n===1?'is':'are'} waiting.${full.length?` The ${low(t)} nearby is full.`:''} ${todo}`};
+}
+// The type and cluster of homes most in need, or null if nothing is pressing.
+function findNotice(){
+  const P=patience();let best=null,top=0;
+  for(const t of ORDER.slice(0,S.unlocked)){
+    if(help.clock<(help.cool[t]||0))continue;
+    const hs=S.houses.filter(h=>unmet(h,t)&&h.wait>=5);
+    for(const a of hs){
+      const g=hs.filter(b=>apart(a,b)<=NEAR);
+      if(g.length<2&&a.wait<P*.5)continue;
+      const score=g.reduce((n,h)=>n+1+2*h.wait/P,0);
+      if(score>top){top=score;best={t,hs:g}}
+    }
+  }
+  return best;
+}
+function nextTip(){
+  for(const id of ['place','select','upgrade']){
+    if(help.seen[id])continue;
+    const view=HOWTO[id]();if(view)return {id,view,left:HOWTO_SECS};
+  }
+  if(help.wait>0)return null;
+  const found=findNotice();if(!found)return null;
+  const t=found.t;let homes=found.hs;
+  return {type:t,left:NOTICE_SECS,view(){
+    const left=homes.filter(h=>unmet(h,t));if(!left.length)return null;
+    homes=S.houses.filter(h=>unmet(h,t)&&left.some(o=>apart(o,h)<=NEAR));
+    return noticeView(t,homes);
+  }};
+}
+// done: the player acted on it (or it stopped mattering), so the next tip can follow at once
+function retireTip(done){
+  const tip=help.tip;if(!tip)return;
+  if(tip.id){help.seen[tip.id]=1;saveHelp()}else help.cool[tip.type]=help.clock+NOTICE_COOL;
+  help.tip=help.view=null;help.wait=done?0:TIP_GAP;help.check=0;
+}
+function helpPlaying(){return help.on&&S.started&&!S.paused&&!S.over&&!S.modal}
+function helpTick(dt){
+  const playing=helpPlaying();
+  if(playing){
+    help.clock+=dt;help.wait-=dt;help.check-=dt;
+    if(help.tip&&(help.tip.left-=dt)<=0)retireTip(false);
+    if(help.check<=0){
+      help.check=.2;
+      // picking a tile is worth explaining straight away, even over another tip
+      if(tool&&!help.seen.place&&help.tip&&help.tip.id!=='place')retireTip(true);
+      if(help.tip){help.view=help.tip.view();if(!help.view)retireTip(true)}
+      if(!help.tip){help.tip=nextTip();help.view=help.tip&&help.tip.view();help.check=help.tip?.2:0}
+    }
+  }
+  renderTip(playing?help.view:null);
+}
+function renderTip(v){
+  const el=$('#tip'),html=v?`<b>${v.title}</b>${v.body}`:'';
+  if(help.html!==html){help.html=html;el.hidden=!v;$('#tiptext').innerHTML=html}
+  if(v){const ys=(v.targets||[]).map(o=>ctr(o.i)[1]);el.classList.toggle('top',ys.length>0&&ys.reduce((a,b)=>a+b,0)/ys.length>layout.h/2)}
+  const nudge=v&&v.tool&&v.tool!==tool?v.tool:null;
+  for(const t of ORDER)$('#tool-'+t).classList.toggle('nudge',t===nudge);
+}
+function drawTipRing(T){
+  const v=help.view;if(!helpPlaying()||!v||!v.targets)return;
+  const pts=v.targets.map(o=>ctr(o.i)),x=pts.reduce((a,p)=>a+p[0],0)/pts.length,y=pts.reduce((a,p)=>a+p[1],0)/pts.length;
+  const r=Math.max(...pts.map(p=>Math.hypot(p[0]-x,p[1]-y)))+layout.cs*.9;
+  ctx.globalAlpha=RM?.9:.65+.3*Math.sin(T*4);ctx.setLineDash([6,4]);ctx.lineWidth=2.5;ctx.strokeStyle=col[v.type];
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+}
+$('#help').addEventListener('click',()=>{setHelp(!help.on);toast(help.on?'Help tips on':'Help tips off')});
+$('#tipx').addEventListener('click',()=>{retireTip(false);renderTip(null)});
+$('#help').setAttribute('aria-pressed',String(help.on));
 
 /* ---------- drawing ---------- */
 function readColors(){const c=getComputedStyle(document.documentElement);
@@ -525,6 +658,7 @@ function draw(T){
     if(f>0){ctx.beginPath();ctx.arc(bx,by,r,-Math.PI/2,-Math.PI/2+Math.PI*2*f);ctx.strokeStyle=col.angry;ctx.stroke()}
     shape(need,bx,by,r*.5);ctx.fillStyle=col[need];ctx.fill();
   }
+  drawTipRing(T);
 }
 
 /* ---------- UI ---------- */
@@ -641,6 +775,7 @@ function frame(ts){
   const dt=last?Math.min(.1,(ts-last)/1000):0;last=ts;
   if(S.started&&!S.paused&&!S.over&&!S.modal)step(dt*SPEEDS[spd]);
   if(dirty)assign();
+  helpTick(dt);
   draw(ts/1000);uiTick();
   requestAnimationFrame(frame);
 }
