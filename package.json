@@ -4,9 +4,11 @@
   "scripts": {
     "dev": "wrangler d1 migrations apply sprawl --local && wrangler dev",
     "db:migrate": "wrangler d1 migrations apply sprawl --remote",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "test": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.1",
     "wrangler": "^4.155.0"
   }
 }
