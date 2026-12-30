@@ -473,7 +473,7 @@ function areaName(hs){
 function noticeView(t,hs){
   const n=hs.length,full=S.services.filter((s,k)=>{if(s.type!==t||!S.full[k])return false;const m=reachMap(s.i,t,s.lvl);return hs.some(h=>houseDist(h.i,m)<1e9)});
   let todo;
-  if(S.inv[t]>0){todo=`Pick ${TYPES[t].name} below and place one by the ring`;
+  if(S.inv[t]>0){todo=tool===t?'Place one by the ring':`Pick ${TYPES[t].name} below and place one by the ring`;
     if(full.some(s=>s.lvl<MAXLVL))todo+=', or make the full one bigger';todo+='.'}
   else todo=`You have none left; more arrive soon.${S.moves>0&&S.services.some(s=>s.type===t)?' You could also move one closer.':''}`;
   return {tool:S.inv[t]>0?t:null,type:t,targets:hs,title:`More ${plural(t).toLowerCase()} needed`,
@@ -522,7 +522,7 @@ function helpTick(dt){
     if(help.check<=0){
       help.check=.2;
       if(help.tip){help.view=help.tip.view();if(!help.view)retireTip(true)}
-      if(!help.tip){help.tip=nextTip();help.view=help.tip&&help.tip.view();help.check=help.tip?.2:0}
+      if(!help.tip){help.tip=nextTip();help.view=help.tip&&help.tip.view()}
     }
   }
   renderTip(playing?help.view:null);

@@ -96,6 +96,8 @@ test('says which tile is needed and where, and rings it on the map', async ({ pa
   await page.locator('#tool-park').click();
   await page.waitForTimeout(500);
   await expect(tip(page)).toContainText('More parks needed');
+  await expect(tip(page)).toContainText('Place one by the ring');
+  await expect(tip(page)).not.toContainText('Pick Park below');
 });
 
 test('says the nearby tile is full when that is why homes wait', async ({ page, isMobile }) => {
